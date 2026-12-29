@@ -15,7 +15,9 @@
       padding: 20px;
     }
 
-    h2 { color: #b00000; }
+    h2 {
+      color: #b00000;
+    }
 
     #reader {
       width: 100%;
@@ -32,6 +34,7 @@
       border-radius: 8px;
       font-size: 18px;
       font-weight: bold;
+      white-space: pre-line;
     }
   </style>
 </head>
@@ -50,21 +53,18 @@
     let sedangProses = false;
 
     function kirimAbsensi(memberId) {
-      const callbackName =
-        "absen_" + Date.now() + "_" +
-        Math.floor(Math.random() * 100000);
-
       const script = document.createElement("script");
-
       let selesai = false;
 
       function bersihkan() {
         selesai = true;
-        delete window[callbackName];
+        delete window.absensiDojoCallback;
         script.remove();
       }
 
-      window[callbackName] = function(result) {
+      window.absensiDojoCallback = function(result) {
+        if (selesai) return;
+
         bersihkan();
 
         const hasil = document.getElementById("hasil");
@@ -81,12 +81,27 @@
         }, 3000);
       };
 
+      script.async = true;
+      script.referrerPolicy = "no-referrer";
+
+      script.onload = function() {
+        if (!selesai) {
+          bersihkan();
+
+          document.getElementById("hasil").innerText =
+            "Server terbuka, tetapi balasan absensi tidak diterima.";
+
+          sedangProses = false;
+        }
+      };
+
       script.onerror = function() {
         if (selesai) return;
+
         bersihkan();
 
         document.getElementById("hasil").innerText =
-          "Gagal menerima respons server. Coba periksa koneksi internet.";
+          "Koneksi server gagal. Silakan coba kembali.";
 
         sedangProses = false;
       };
@@ -94,7 +109,7 @@
       script.src =
         API_URL +
         "?action=scan&id=" + encodeURIComponent(memberId) +
-        "&callback=" + callbackName +
+        "&callback=absensiDojoCallback" +
         "&t=" + Date.now();
 
       document.body.appendChild(script);
@@ -105,7 +120,7 @@
         bersihkan();
 
         document.getElementById("hasil").innerText =
-          "Server tidak merespons. Periksa koneksi.";
+          "Server tidak memberikan balasan.";
 
         sedangProses = false;
       }, 20000);
