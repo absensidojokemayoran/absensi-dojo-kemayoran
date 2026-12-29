@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Absensi Dojo Kemayoran</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f5f5f5;
+      padding: 20px;
+      margin: 0;
+    }
+
+    h2 {
+      color: #b00000;
+      margin-top: 25px;
+    }
+
+    #reader {
+      width: 100%;
+      max-width: 450px;
+      margin: 20px auto;
+      background: white;
+    }
+
+    #hasil {
+      max-width: 450px;
+      margin: 20px auto;
+      padding: 15px;
+      background: white;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>ABSENSI DOJO KEMAYORAN</h2>
+  <p>Arahkan kamera ke QR Code karateka.</p>
+
+  <div id="reader"></div>
+  <div id="hasil">Menunggu scan QR Code...</div>
+
+  <script>
+    const API_URL =
+      "https://script.google.com/macros/s/AKfycbzbPzHtTKWrt2MorVwJtEwxpAe7a-CIWgzlo3LjjO5sYsXFzyV0gICg_XumDlviOjfR/exec";
+
+    let sedangProses = false;
+
+    function kirimAbsensi(memberId) {
+      const callbackName =
+        "absenCallback_" + Date.now() + "_" +
+        Math.floor(Math.random() * 10000);
+
+      window[callbackName] = function(result) {
+        delete window[callbackName];
+
+        if (result.ok) {
+          document.getElementById("hasil").innerText =
+            "✅ " + result.name + " — ABSENSI BERHASIL";
+        } else {
+          document.getElementById("hasil").innerText =
+            "⚠️ " + result.message;
+        }
+
+        setTimeout(() => {
+          sedangProses = false;
+        }, 2500);
+      };
+
+      const script = document.createElement("script");
+
+      script.src = API_URL +
+        "?action=scan&id=" + encodeURIComponent(memberId) +
+        "&callback=" + callbackName +
+        "&t=" + Date.now();
+
+      script.onerror = function() {
+        delete window[callbackName];
+        document.getElementById("hasil").innerText =
+          "Gagal terhubung ke server. Periksa koneksi internet.";
+        sedangProses = false;
+      };
+
+      document.body.appendChild(script);
+    }
+
+    function berhasilScan(teks) {
+      if (sedangProses) return;
+
+      const memberId = String(teks).trim().toUpperCase();
+
+      if (!/^KM\d{3,}$/.test(memberId)) {
+        document.getElementById("hasil").innerText =
+          "QR Code tidak dikenali.";
+        return;
+      }
+
+      sedangProses = true;
+
+      document.getElementById("hasil").innerText =
+        "Memproses absensi " + memberId + "...";
+
+      kirimAbsensi(memberId);
+    }
+
+    const scanner = new Html5QrcodeScanner(
+      "reader",
+      {
+        fps: 10,
+        qrbox: 250,
+        rememberLastUsedCamera: true
+      },
+      false
+    );
+
+    scanner.render(berhasilScan);
+  </script>
+
+</body>
+</html>
